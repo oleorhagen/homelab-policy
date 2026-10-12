@@ -10,10 +10,6 @@ bundle agent role_common
     "$(base_packages)" policy => "present";
 
   files:
-    "/etc/hosts"
-      edit_line => hosts_entries,
-      comment => "Ensure all cluster nodes are resolvable by hostname";
-
     "/root/.ssh/."
       create => "true",
       perms => mog("700", "root", "root");

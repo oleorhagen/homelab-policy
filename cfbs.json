@@ -17,7 +17,6 @@
         "copy ./roles/cfengine_hub.cf services/homelab-policy/roles/cfengine_hub.cf",
         "copy ./roles/vm.cf services/homelab-policy/roles/vm.cf",
         "copy ./roles/common_proxmox.cf services/homelab-policy/roles/common_proxmox.cf",
-
         "copy ./autorun/roles.cf services/autorun/homelab-policy-roles.cf"
       ]
     },
@@ -26,18 +25,14 @@
       "tags": ["utility", "vpn"],
       "subdirectory": "install-tailscale",
       "dependencies": ["autorun", "site-classes"],
-      "steps": [
-        "copy ./tailscale.cf services/autorun/tailscale.cf"
-      ]
+      "steps": ["copy ./tailscale.cf services/autorun/tailscale.cf"]
     },
     "site-classes": {
       "description": "Shared classes: is_lxc, is_docker, is_container",
       "tags": ["utility", "classes"],
       "subdirectory": "site-classes",
       "dependencies": ["autorun"],
-      "steps": [
-        "copy ./common_classes.cf services/autorun/common-classes.cf"
-      ]
+      "steps": ["copy ./common_classes.cf services/autorun/common-classes.cf"]
     }
   }
 }

@@ -8,6 +8,7 @@ body file control
     "services/homelab-policy/roles/fileserver.cf",
     "services/homelab-policy/roles/cfengine_hub.cf",
     "services/homelab-policy/roles/proxmox.cf",
+    "services/homelab-policy/roles/common_proxmox.cf",
   };
 }
 
