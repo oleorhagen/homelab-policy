@@ -68,16 +68,6 @@ enabled = true
       "fail2ban" service_policy => "restart";
 }
 
-bundle edit_line hosts_entries
-{
-  insert_lines:
-    "10.10.10.2   orhagen-no-server.orhagen.no orhagen-no-server";
-    "10.10.10.100 postgresql-server-turnkey.orhagen.no postgresql-server-turnkey";
-    "10.10.10.101 fileserver-turnkey.orhagen.no fileserver-turnkey";
-    "10.10.10.104 pve-backup.orhagen.no pve-backup";
-    "10.10.10.105 cfengine-hub.orhagen.no cfengine-hub";
-}
-
 bundle edit_line authorized_keys_entries
 {
   insert_lines:

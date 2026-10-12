@@ -16,9 +16,15 @@ bundle agent homelab_policy_roles
   meta:
     "tags" slist => { "autorun" };
 
+  classes:
+    "is_proxmox_machine" expression => iprange("10.10.10.0/24");
+
   methods:
     "common" usebundle => role_common;
     "vm" usebundle => role_vm;
+
+    is_proxmox_machine::
+      "common_proxmox" usebundle => role_common_proxmox;
 
     orhagen_no_server::
       "k3s" usebundle => role_k3s_server;

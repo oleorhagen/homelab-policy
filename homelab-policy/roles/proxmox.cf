@@ -13,13 +13,6 @@ bundle agent role_proxmox
     "unattended-upgrades" policy => "present";
 
   files:
-    "/etc/network/interfaces"
-      create => "true",
-      content => readfile(
-        "$(this.promise_dirname)/files/proxmox_network_interfaces.txt", 0
-      ),
-      comment => "Manage vmbr bridges and physical uplinks";
-
     "/etc/apt/apt.conf.d/20auto-upgrades"
       create => "true",
       content => "APT::Periodic::Update-Package-Lists \"1\";
