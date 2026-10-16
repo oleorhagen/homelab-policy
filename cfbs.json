@@ -17,6 +17,7 @@
         "copy ./roles/cfengine_hub.cf services/homelab-policy/roles/cfengine_hub.cf",
         "copy ./roles/vm.cf services/homelab-policy/roles/vm.cf",
         "copy ./roles/common_proxmox.cf services/homelab-policy/roles/common_proxmox.cf",
+        "copy ./roles/gateway.cf services/homelab-policy/roles/gateway.cf",
         "copy ./autorun/roles.cf services/autorun/homelab-policy-roles.cf"
       ]
     },

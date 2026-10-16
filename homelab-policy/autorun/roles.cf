@@ -9,7 +9,19 @@ body file control
     "services/homelab-policy/roles/cfengine_hub.cf",
     "services/homelab-policy/roles/proxmox.cf",
     "services/homelab-policy/roles/common_proxmox.cf",
+    "services/homelab-policy/roles/gateway.cf",
   };
+}
+
+# Which machine is which, for hosts whose hostname doesn't say (yet): the
+# Raspberry Pis all come up as raspberrypi. A common bundle, so the classes are
+# global and the role bundles can use them too. Named apart from the hostname
+# classes CFEngine defines itself (homelab_gateway_pi once renamed), which a
+# policy cannot define.
+bundle common homelab_hosts
+{
+  classes:
+    "gateway_pi" expression => "mac_b8_27_eb_8f_89_74";
 }
 
 bundle agent homelab_policy_roles
@@ -23,6 +35,7 @@ bundle agent homelab_policy_roles
   methods:
     "common" usebundle => role_common;
     "vm" usebundle => role_vm;
+    "hostname" usebundle => role_hostname;
 
     is_proxmox_machine::
       "common_proxmox" usebundle => role_common_proxmox;
@@ -41,4 +54,7 @@ bundle agent homelab_policy_roles
 
     pm1::
       "proxmox" usebundle => role_proxmox;
+
+    gateway_pi::
+      "gateway" usebundle => role_gateway;
 }

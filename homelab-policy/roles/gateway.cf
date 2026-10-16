@@ -1,0 +1,52 @@
+# The internet gateway (homelab-gateway-pi): WireGuard to the home network,
+# and nftables forwarding the public ports into the tunnel.
+bundle agent role_gateway
+{
+  vars:
+    gateway_pi::
+      "wanted" string => "homelab-gateway-pi";
+
+  classes:
+    "have_name" expression => isvariable("wanted");
+    "mender_device" expression => isdir("/data/mender");
+
+    have_name::
+      "hostname_ok" expression => strcmp("$(sys.uqhost)", "$(wanted)");
+
+  files:
+    have_name.mender_device::
+      "/data/hostname"
+        create => "true",
+        content => "$(wanted)$(const.n)",
+        perms => mog("644", "root", "root"),
+        comment => "Survives Mender updates, unlike /etc/hostname";
+
+    have_name::
+      "/etc/hostname"
+        create => "true",
+        content => "$(wanted)$(const.n)",
+        perms => mog("644", "root", "root");
+
+      "/etc/hosts"
+        edit_line => homelab_hosts_hostname("$(wanted)"),
+        comment => "127.0.1.1 must resolve the hostname, or e.g. sudo complains";
+
+  commands:
+    have_name.!hostname_ok::
+      "/usr/bin/hostnamectl set-hostname $(wanted)"
+        comment => "Takes effect now; the files above make it stick";
+
+  reports:
+    inform_mode::
+      "role_gateway: nothing configured yet";
+}
+
+bundle edit_line homelab_hosts_hostname(name)
+{
+  replace_patterns:
+    "^127\.0\.1\.1\s+(?!$(name)$).*$"
+      replace_with => value("127.0.1.1 $(name)");
+
+  insert_lines:
+    "127.0.1.1 $(name)";
+}
