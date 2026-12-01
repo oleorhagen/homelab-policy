@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Format the staged CFEngine policy (*.cf) and JSON (*.json) files with
+# `cfengine format` before they are committed.
+#
+# The staged version of each file is formatted, so only what is being
+# committed counts. A fully staged file that needs formatting is formatted in
+# the working tree and staged again; a partly staged one (git add -p) makes the
+# commit fail instead, since staging it again would also stage the rest.
+#
+# Override the project providing the cfengine CLI with HUB_PROJECT=/path.
+set -euo pipefail
+
+hub_project="${HUB_PROJECT:-$HOME/private/projects/homelab/orhagen-web-cfengine-policy-cfbs}"
+
+cfengine() {
+	# type -P: an installed cfengine CLI, not this function
+	if type -P cfengine >/dev/null; then
+		command cfengine "$@"
+	else
+		nix develop "$hub_project" --command cfengine "$@"
+	fi
+}
+
+mapfile -d '' files < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.cf' '*.json')
+if [ ${#files[@]} -eq 0 ]; then
+	exit 0
+fi
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# The staged versions, at the same relative paths
+for file in "${files[@]}"; do
+	mkdir -p "$tmp/$(dirname "$file")"
+	git show ":$file" >"$tmp/$file"
+	cp "$tmp/$file" "$tmp/$file.orig"
+done
+
+(cd "$tmp" && cfengine format "${files[@]}" >/dev/null)
+
+failed=0
+for file in "${files[@]}"; do
+	if cmp -s "$tmp/$file" "$tmp/$file.orig"; then
+		continue
+	fi
+	if git diff --quiet -- "$file"; then
+		cp "$tmp/$file" "$file"
+		git add -- "$file"
+		echo "pre-commit: formatted $file"
+	else
+		echo "pre-commit: $file needs formatting, but has unstaged changes; run: cfengine format $file" >&2
+		failed=1
+	fi
+done
+exit $failed

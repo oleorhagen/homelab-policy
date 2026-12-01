@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Validate the policy set the hub would get with this repo at REV.
+#
+# Builds the hub's cfbs project as pinned, copies this repo's modules on top
+# using REV's own cfbs.json steps (the commit need not be pushed yet), and runs
+# the hub's cf-promises on the result in a temporary directory on the hub.
+#
+#   .githooks/check-policy [REV]      (default: HEAD)
+#
+# Override with CFENGINE_HUB=user@host and HUB_PROJECT=/path/to/cfbs/project.
+set -euo pipefail
+
+rev="${1:-HEAD}"
+hub="${CFENGINE_HUB:-root@100.110.182.74}"
+hub_project="${HUB_PROJECT:-$HOME/private/projects/homelab/orhagen-web-cfengine-policy-cfbs}"
+repo="$(git rev-parse --show-toplevel)"
+
+cfbs() {
+	# type -P: an installed cfbs, not this function
+	if type -P cfbs >/dev/null; then
+		command cfbs "$@"
+	else
+		nix develop "$hub_project" --command cfbs "$@"
+	fi
+}
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+echo "check-policy: building hub policy with homelab-policy at $(git rev-parse --short "$rev")"
+
+# This repo at REV, not the working tree
+mkdir "$tmp/src"
+git -C "$repo" archive "$rev" | tar -x -C "$tmp/src"
+
+# The hub project as pinned
+rsync -a --exclude .git --exclude .venv --exclude out "$hub_project/" "$tmp/hub/"
+(cd "$tmp/hub" && cfbs build >"$tmp/build.log" 2>&1) ||
+	{
+		cat "$tmp/build.log"
+		echo "check-policy: cfbs build failed" >&2
+		exit 1
+	}
+out="$tmp/hub/out/masterfiles"
+
+# Re-apply the steps of every module the hub uses from this repo
+url="$(jq -r '.build[] | select(.url // "" | test("homelab-policy")) | .url' "$tmp/hub/cfbs.json" | head -1)"
+for module in $(jq -r --arg url "$url" '.build[] | select(.url == $url) | .name' "$tmp/hub/cfbs.json"); do
+	subdir="$(jq -r --arg m "$module" '.provides[$m].subdirectory' "$tmp/src/cfbs.json")"
+	if [ "$subdir" = "null" ]; then
+		echo "check-policy: hub uses module '$module', which $rev no longer provides" >&2
+		exit 1
+	fi
+	while read -r op src dst; do
+		if [ "$op" != "copy" ]; then
+			echo "check-policy: unsupported step '$op' in module '$module'" >&2
+			exit 1
+		fi
+		mkdir -p "$(dirname "$out/$dst")"
+		cp -r "$tmp/src/$subdir/$src" "$out/$dst"
+	done < <(jq -r --arg m "$module" '.provides[$m].steps[]' "$tmp/src/cfbs.json")
+done
+
+# Validate on the hub, with its own CFEngine: cf-promises for syntax, then an
+# agent dry run (reports only, changes nothing), which also catches undefined
+# bundles and failing functions such as readfile(). Any error fails, except
+# quirks of running in the hub's LXC container: the DMI reads it is never
+# allowed to do, and the out-of-range process start times the framework's
+# processes promises (cfe_internal_limit_robot_agents) get there.
+remote="$(ssh -o BatchMode=yes "$hub" mktemp -d)"
+trap 'rm -rf "$tmp"; ssh -o BatchMode=yes "$hub" "rm -rf $remote"' EXIT
+tar -C "$out" -c . | ssh -o BatchMode=yes "$hub" "tar -C $remote -x"
+
+failed=0
+for check in "cf-promises --full-check" "cf-agent --dry-run --no-lock"; do
+	echo "check-policy: $check"
+	if ! ssh -o BatchMode=yes "$hub" "/var/cfengine/bin/$check -f $remote/promises.cf" >"$tmp/check.log" 2>&1; then
+		failed=1
+	fi
+	if grep -E '^ *error:' "$tmp/check.log" | grep -vE '/sys/devices/virtual/dmi/|Unable to format timestamp: passed year is out of range' | sed "s|$remote/||g" >&2; then
+		failed=1
+	fi
+done
+
+if [ $failed -ne 0 ]; then
+	echo "check-policy: FAILED, not pushing (bypass with git push --no-verify)" >&2
+	exit 1
+fi
+echo "check-policy: OK"
