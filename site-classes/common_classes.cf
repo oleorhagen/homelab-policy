@@ -1,15 +1,15 @@
 bundle common site_classes
 {
+  vars:
+    # Prints the container type (lxc, docker, ...) or "none". --container
+    # takes no argument, so it can't test for one type itself.
+    "container_type"
+      string => execresult(
+        "/usr/bin/systemd-detect-virt --container", "noshell"
+      );
+
   classes:
-    "is_lxc"
-      expression => returnszero(
-        "/usr/bin/systemd-detect-virt --quiet --container=lxc", "noshell"
-      );
-
-    "is_docker"
-      expression => returnszero(
-        "/usr/bin/systemd-detect-virt --quiet --container=docker", "noshell"
-      );
-
+    "is_lxc" expression => strcmp("$(container_type)", "lxc");
+    "is_docker" expression => strcmp("$(container_type)", "docker");
     "is_container" or => { "is_lxc", "is_docker" };
 }
