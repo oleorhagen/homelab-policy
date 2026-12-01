@@ -15,7 +15,7 @@ bundle agent role_vm
       };
 
   commands:
-    Hr00.is_vm::
+    debian.Hr00.is_vm::
       "/bin/sh"
         args => "-c 'DEBIAN_FRONTEND=noninteractive apt-get -q -y update && DEBIAN_FRONTEND=noninteractive apt-get -q -y dist-upgrade'",
         action => if_elapsed(1440),
