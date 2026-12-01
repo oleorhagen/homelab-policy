@@ -51,10 +51,25 @@ bundle agent role_fileserver
       create => "true",
       perms => mog("750", "homeassistant", "root");
 
+    "$(share_root)/backups"
+      depth_search => recurse("inf"),
+      perms => og("homeassistant", "root"),
+      comment => "Everything in the share belongs to homeassistant, including
+                  files copied in from outside Samba";
+
     "$(share_root)/archive/."
       create => "true",
       perms => mog("700", "root", "root"),
       comment => "Files carried over from the old TurnKey fileserver; not shared";
+
+    "$(share_root)/archive/ssh/."
+      perms => mog("700", "root", "root"),
+      if => isdir("$(share_root)/archive/ssh");
+
+    "$(share_root)/archive/ssh"
+      depth_search => recurse("inf"),
+      perms => mog("600", "root", "root"),
+      comment => "SSH private keys; they were world-readable on the old disk";
 
     "/etc/samba/smb.conf"
       create => "true",
