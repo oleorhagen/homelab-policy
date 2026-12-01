@@ -18,6 +18,8 @@
         "copy ./roles/vm.cf services/homelab-policy/roles/vm.cf",
         "copy ./roles/common_proxmox.cf services/homelab-policy/roles/common_proxmox.cf",
         "copy ./roles/gateway.cf services/homelab-policy/roles/gateway.cf",
+        "copy ./files/bootstrap-lxc-guests.sh services/homelab-policy/files/bootstrap-lxc-guests.sh",
+        "copy ./files/bootstrap-cfengine-guest.sh services/homelab-policy/files/bootstrap-cfengine-guest.sh",
         "copy ./autorun/roles.cf services/autorun/homelab-policy-roles.cf"
       ]
     },
