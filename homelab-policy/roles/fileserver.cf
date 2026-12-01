@@ -1,6 +1,83 @@
 bundle agent role_fileserver
+# @brief Samba fileserver (unprivileged LXC 106, data on the T7 SSD at /srv/share)
+#
+# Shares:
+#   [backups]  Home Assistant backups, user homeassistant
+#
+# The Samba password is deliberately not in policy (policy is readable by
+# every host). Set it once by hand on the fileserver:
+#   smbpasswd -a homeassistant
 {
+  vars:
+    "share_root" string => "/srv/share";
+
+    "smb_conf"
+      string => "# Managed by CFEngine (homelab-policy role_fileserver). Local edits are overwritten.
+[global]
+   workgroup = WORKGROUP
+   server role = standalone server
+   server min protocol = SMB2_10
+   map to guest = never
+   disable netbios = yes
+   smb ports = 445
+   logging = systemd
+   log level = 1
+   load printers = no
+   printing = bsd
+   printcap name = /dev/null
+   disable spoolss = yes
+
+[backups]
+   comment = Home Assistant backups
+   path = $(share_root)/backups
+   valid users = homeassistant
+   force user = homeassistant
+   read only = no
+   create mask = 0640
+   directory mask = 0750
+";
+
   packages:
-    "nfs-kernel-server" policy => "present";
     "samba" policy => "present";
+
+  users:
+    "homeassistant"
+      policy => "present",
+      description => "Samba user for Home Assistant backups",
+      shell => "/usr/sbin/nologin";
+
+  files:
+    "$(share_root)/backups/."
+      create => "true",
+      perms => mog("750", "homeassistant", "root");
+
+    "$(share_root)/archive/."
+      create => "true",
+      perms => mog("700", "root", "root"),
+      comment => "Files carried over from the old TurnKey fileserver; not shared";
+
+    "/etc/samba/smb.conf"
+      create => "true",
+      content => "$(smb_conf)",
+      perms => mog("644", "root", "root"),
+      classes => if_repaired("fileserver_smb_conf_changed");
+
+    "/etc/systemd/journald.conf.d/." create => "true";
+
+    "/etc/systemd/journald.conf.d/50-size.conf"
+      create => "true",
+      content => "[Journal]
+SystemMaxUse=200M
+",
+      classes => if_repaired("fileserver_journald_changed"),
+      comment => "The old fileserver filled its root disk with logs";
+
+  services:
+    "smbd" service_policy => "start";
+
+    fileserver_smb_conf_changed::
+      "smbd" service_policy => "restart";
+
+    fileserver_journald_changed::
+      "systemd-journald" service_policy => "restart";
 }

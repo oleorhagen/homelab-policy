@@ -10,7 +10,7 @@ reuse across cfbs-built policy sets (e.g.
   `bundle agent homelab_policy_roles` (tagged `autorun`) via
   `homelab-policy/autorun/roles.cf`, gated on the same host-identity
   classes as the source repo (`orhagen_no_server`,
-  `postgresql_server_turnkey`, `fileserver_turnkey`, `cfengine_hub`,
+  `postgresql_server_turnkey`, `fileserver`, `cfengine_hub`,
   `pm1`).
 - **`install-tailscale`** (subdirectory `install-tailscale/`) — Tailscale
   install/bootstrap (`bundle agent tailscale`, tagged `autorun`). Requires

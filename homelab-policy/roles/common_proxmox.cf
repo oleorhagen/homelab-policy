@@ -11,7 +11,11 @@ bundle edit_line hosts_entries
   insert_lines:
     "10.10.10.2   orhagen-no-server.orhagen.no orhagen-no-server";
     "10.10.10.100 postgresql-server-turnkey.orhagen.no postgresql-server-turnkey";
-    "10.10.10.101 fileserver-turnkey.orhagen.no fileserver-turnkey";
+    "10.10.10.106 fileserver.orhagen.no fileserver";
     "10.10.10.104 pve-backup.orhagen.no pve-backup";
     "10.10.10.105 cfengine-hub.orhagen.no cfengine-hub";
+
+  delete_lines:
+    "10\.10\.10\.101\s.*"
+      comment => "Old TurnKey fileserver (LXC 103), replaced by fileserver (LXC 106)";
 }

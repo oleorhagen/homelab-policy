@@ -35,8 +35,8 @@ bundle agent homelab_policy_roles
   methods:
     "common" usebundle => role_common;
     "vm" usebundle => role_vm;
-    # "hostname" usebundle => role_hostname;
 
+    # "hostname" usebundle => role_hostname;
     is_proxmox_machine::
       "common_proxmox" usebundle => role_common_proxmox;
 
@@ -46,7 +46,7 @@ bundle agent homelab_policy_roles
     postgresql_server_turnkey::
       "db" usebundle => role_database;
 
-    fileserver_turnkey::
+    fileserver::
       "files" usebundle => role_fileserver;
 
     cfengine_hub::

@@ -10,7 +10,7 @@ bundle agent role_vm
       or => {
         "orhagen_no_server",
         "postgresql_server_turnkey",
-        "fileserver_turnkey",
+        "fileserver",
         "cfengine_hub",
       };
 
