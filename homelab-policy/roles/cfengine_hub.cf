@@ -7,11 +7,11 @@ bundle agent role_cfengine_hub
     "git" policy => "present";
 
   files:
-    "$(homelab_host_secrets.dir)/."
+    "$(homelab_secrets.dir)/."
       create => "true",
       perms => mog("700", "root", "root");
 
-    "$(homelab_host_secrets.dir)"
+    "$(homelab_secrets.dir)"
       copy_from => homelab_secrets_sync("$(secrets_src)"),
       depth_search => recurse("inf"),
       perms => m("go-rwx"),
@@ -41,7 +41,7 @@ bundle server homelab_host_secrets
 # Keys are public; take them from `cf-key -s` on the hub (Key column).
 {
   vars:
-    "dir" string => "/var/cfengine/host-secrets";
+    "dir" string => "$(homelab_secrets.dir)";
 
     "host_keys"
       data => '{
@@ -59,4 +59,12 @@ bundle server homelab_host_secrets
       "$(dir)/$(hosts)/"
         admit_keys => { "$(host_keys[$(hosts)])" },
         comment => "Only $(hosts) may fetch its own secrets";
+}
+
+bundle common homelab_secrets
+# @brief Where the hub serves host secrets from. A common bundle, since
+# cf-agent (role_cfengine_hub) never evaluates bundle server variables.
+{
+  vars:
+    "dir" string => "/var/cfengine/host-secrets";
 }
