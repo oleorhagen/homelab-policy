@@ -35,7 +35,7 @@ bundle agent homelab_policy_roles
   methods:
     "common" usebundle => role_common;
     "vm" usebundle => role_vm;
-    "hostname" usebundle => role_hostname;
+    # "hostname" usebundle => role_hostname;
 
     is_proxmox_machine::
       "common_proxmox" usebundle => role_common_proxmox;
