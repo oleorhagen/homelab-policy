@@ -3,6 +3,29 @@ bundle agent role_k3s_server
   vars:
     "base_packages" slist => { "open-iscsi", "qemu-guest-agent" };
 
+    # Data disk: Terraform attaches it as scsi1 (orhagen-web-infra/vm.tf).
+    # The by-id path is stable, unlike /dev/sdb.
+    "data_disk"
+      string => "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1";
+
+    "data_fstab_line" string => "LABEL=data /data ext4 defaults,nofail 0 2";
+
+  classes:
+    "data_disk_present" expression => fileexists("$(data_disk)");
+
+    # blkid -p exits 2 only when it finds no filesystem/partition signature
+    # at all; any other result (ext4 found, I/O error, ...) leaves this
+    # undefined, so mkfs below can never touch a disk that holds data.
+    "data_disk_blank"
+      expression => returnszero(
+        "/sbin/blkid -p $(data_disk) >/dev/null 2>&1; test $? -eq 2",
+        "useshell"
+      ),
+      if => "data_disk_present";
+
+    "data_mounted"
+      expression => returnszero("/bin/mountpoint -q /data", "noshell");
+
   packages:
     "$(base_packages)" policy => "present";
 
@@ -29,10 +52,41 @@ default-local-storage-path: /data
 ',
       classes => if_repaired("restart_k3s");
 
+    # Mount the data disk by filesystem label, replacing any other /data entry.
+    "/etc/fstab"
+      edit_line => k3s_data_fstab("$(data_fstab_line)"),
+      classes => if_repaired("systemd_changed");
+
+    "/data/." create => "true";
+
+    # With nofail, a missing data disk would leave /data as an empty directory
+    # on the root disk, and local-path PVCs would silently land there. Make
+    # k3s require the mount instead, so a missing disk is a visible outage.
+    "/etc/systemd/system/k3s.service.d/." create => "true";
+
+    "/etc/systemd/system/k3s.service.d/10-require-data.conf"
+      create => "true",
+      content => "# Managed by CFEngine (homelab-policy role_k3s_server).
+[Unit]
+RequiresMountsFor=/data
+",
+      classes => if_repaired("systemd_changed");
+
   services:
     "qemu-guest-agent" service_policy => "start";
 
   commands:
+    # Only for a brand-new, empty disk (see data_disk_blank).
+    data_disk_present.data_disk_blank::
+      "/sbin/mkfs.ext4 -L data $(data_disk)"
+        comment => "Format the empty data disk";
+
+    systemd_changed::
+      "/usr/bin/systemctl daemon-reload";
+
+    !data_mounted::
+      "/bin/mount /data" comment => "Mount the data disk if it is not mounted";
+
     reload_sysctl::
       "/sbin/sysctl --system" contain => in_shell;
 
@@ -43,4 +97,14 @@ default-local-storage-path: /data
       "/sbin/reboot"
         action => if_elapsed(1440),
         comment => "Nightly reboot at 03:00";
+}
+
+bundle edit_line k3s_data_fstab(line)
+{
+  delete_lines:
+    # Any other entry for /data, e.g. the old "/dev/sdb /data ..." line.
+    "(?!\Q$(line)\E$).*\s/data\s.*";
+
+  insert_lines:
+    "$(line)";
 }
