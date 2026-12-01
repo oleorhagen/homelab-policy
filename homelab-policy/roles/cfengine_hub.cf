@@ -1,8 +1,62 @@
 bundle agent role_cfengine_hub
 {
+  vars:
+    "secrets_src" string => "$(sys.masterdir)/.no-distrib/host-secrets";
+
   packages:
     "git" policy => "present";
 
+  files:
+    "$(homelab_host_secrets.dir)/."
+      create => "true",
+      perms => mog("700", "root", "root");
+
+    "$(homelab_host_secrets.dir)"
+      copy_from => homelab_secrets_sync("$(secrets_src)"),
+      depth_search => recurse("inf"),
+      perms => m("go-rwx"),
+      if => isdir("$(secrets_src)"),
+      comment => "Host secrets arrive with the policy under .no-distrib, which
+                  the update policy never sends to hosts. Serve them from
+                  outside masterfiles, where bundle server
+                  homelab_host_secrets gives each host only its own";
+
   services:
     "cfengine3" service_policy => "start";
+}
+
+body copy_from homelab_secrets_sync(from)
+{
+  source => "$(from)";
+  compare => "digest";
+  purge => "true";
+}
+
+bundle server homelab_host_secrets
+# @brief Per-host secrets, fetched with copy_from secure_cp from the hub
+#
+#   $(dir)/all/<file>     every host the hub admits (def.acl)
+#   $(dir)/<host>/<file>  only the host with that key
+#
+# Keys are public; take them from `cf-key -s` on the hub (Key column).
+{
+  vars:
+    "dir" string => "/var/cfengine/host-secrets";
+
+    "host_keys"
+      data => '{
+        "fileserver": "MD5=730ca84c50df621da327678d67aa0e64"
+      }';
+
+    "hosts" slist => getindices("host_keys");
+
+  access:
+    policy_server::
+      "$(dir)/all/"
+        admit => { @(def.acl_derived) },
+        comment => "Shared secrets, e.g. the Tailscale auth key for new hosts";
+
+      "$(dir)/$(hosts)/"
+        admit_keys => { "$(host_keys[$(hosts)])" },
+        comment => "Only $(hosts) may fetch its own secrets";
 }

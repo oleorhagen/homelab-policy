@@ -7,8 +7,13 @@ bundle agent tailscale
     "keyring_path"
       string => "/usr/share/keyrings/tailscale-archive-keyring.gpg";
 
+    # Fetched from the hub only while this host isn't on the tailnet, and
+    # removed once it is (see bundle server homelab_host_secrets).
     "authkey_local"
-      string => "/var/cfengine/inputs/services/homelab-policy/files/tailscale_authkey.txt";
+      string => "/var/cfengine/host-secrets/tailscale_authkey.txt";
+
+    "authkey_remote"
+      string => "/var/cfengine/host-secrets/all/tailscale_authkey.txt";
 
     "codename" string => "$(sys.os_release[VERSION_CODENAME])";
 
@@ -25,10 +30,11 @@ bundle agent tailscale
 
     "has_tun_networking" expression => fileexists("/dev/net/tun");
 
+    # `tailscale ip` also works with userspace networking, which has no
+    # tailscale0 interface to look at.
     "tailscale_connected"
       expression => returnszero(
-        "/bin/sh -c 'ip -4 addr show tailscale0 2>/dev/null | grep -q 100\\.'",
-        "useshell"
+        "/usr/bin/tailscale ip -4 >/dev/null 2>&1", "useshell"
       ),
       if => "tailscale_installed";
 
@@ -46,15 +52,20 @@ bundle agent tailscale
       classes => if_repaired("tailscale_source_updated"),
       if => isvariable("os_family");
 
-    "$(authkey_local)"
-      perms => mog("600", "root", "root"),
-      if => not(
-        returnszero(
-          "/bin/sh -c 'ip -4 addr show tailscale0 2>/dev/null | grep -q 100\\.'",
-          "useshell"
-        )
-      ),
-      comment => "Fetch Tailscale auth key from hub";
+    "/var/cfengine/host-secrets/."
+      create => "true",
+      perms => mog("700", "root", "root");
+
+    !tailscale_connected::
+      "$(authkey_local)"
+        copy_from => secure_cp("$(authkey_remote)", "$(sys.policy_hub)"),
+        perms => mog("600", "root", "root"),
+        comment => "Fetch the Tailscale auth key from the hub to join the tailnet";
+
+    tailscale_connected::
+      "$(authkey_local)"
+        delete => tidy,
+        comment => "Joined; the key isn't needed any more";
 
     is_container.!has_tun_networking::
       "/etc/default/tailscaled"

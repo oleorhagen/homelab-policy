@@ -4,9 +4,10 @@ bundle agent role_fileserver
 # Shares:
 #   [backups]  Home Assistant backups, user homeassistant
 #
-# The Samba password is deliberately not in policy (policy is readable by
-# every host). Set it once by hand on the fileserver:
-#   smbpasswd -a homeassistant
+# The Samba password is a host secret: only this host can fetch it from the
+# hub (see bundle server homelab_host_secrets). It's added to Samba when the
+# user isn't there yet; to change it, update the secret and run
+# `pdbedit -x homeassistant` on the fileserver.
 {
   vars:
     "share_root" string => "/srv/share";
@@ -37,6 +38,10 @@ bundle agent role_fileserver
    directory mask = 0750
 ";
 
+    "secrets" string => "/var/cfengine/host-secrets";
+    "samba_password_file" string => "$(secrets)/samba_homeassistant_password";
+    "scripts" string => "$(sys.inputdir)/services/homelab-policy/files";
+
   packages:
     "samba" policy => "present";
 
@@ -47,6 +52,17 @@ bundle agent role_fileserver
       shell => "/usr/sbin/nologin";
 
   files:
+    "$(secrets)/."
+      create => "true",
+      perms => mog("700", "root", "root");
+
+    "$(samba_password_file)"
+      copy_from => secure_cp(
+        "/var/cfengine/host-secrets/fileserver/samba_homeassistant_password",
+        "$(sys.policy_hub)"
+      ),
+      perms => mog("600", "root", "root");
+
     "$(share_root)/backups/."
       create => "true",
       perms => mog("750", "homeassistant", "root");
@@ -86,6 +102,12 @@ SystemMaxUse=200M
 ",
       classes => if_repaired("fileserver_journald_changed"),
       comment => "The old fileserver filled its root disk with logs";
+
+  commands:
+    "/bin/bash"
+      args => "$(scripts)/samba-add-user.sh homeassistant $(samba_password_file)",
+      if => fileexists("$(samba_password_file)"),
+      comment => "No-op once homeassistant is in Samba's password database";
 
   services:
     "smbd" service_policy => "start";
