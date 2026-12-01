@@ -15,12 +15,29 @@ net.bridge.bridge-nf-call-ip6tables=1
 ",
       classes => if_repaired("reload_sysctl");
 
+    # default-local-storage-path: PVCs from the local-path StorageClass go on
+    # the VM's data disk (scsi1, t7-ssd thin pool) instead of the small root
+    # disk. k3s rewrites local-path-config from this on start.
+    "/etc/rancher/k3s/config.yaml"
+      create => "true",
+      content => 'write-kubeconfig-mode: "0644"
+tls-san:
+  - 100.93.180.1
+node-label:
+  - "k8s=k3s"
+default-local-storage-path: /data
+',
+      classes => if_repaired("restart_k3s");
+
   services:
     "qemu-guest-agent" service_policy => "start";
 
   commands:
     reload_sysctl::
       "/sbin/sysctl --system" contain => in_shell;
+
+    restart_k3s::
+      "/usr/bin/systemctl restart k3s" contain => in_shell;
 
     Hr03.Min00_05::
       "/sbin/reboot"
