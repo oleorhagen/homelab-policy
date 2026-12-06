@@ -21,6 +21,7 @@
         "copy ./files/bootstrap-lxc-guests.sh services/homelab-policy/files/bootstrap-lxc-guests.sh",
         "copy ./files/bootstrap-cfengine-guest.sh services/homelab-policy/files/bootstrap-cfengine-guest.sh",
         "copy ./files/samba-add-user.sh services/homelab-policy/files/samba-add-user.sh",
+        "copy ./files/homelab-nat-apply.sh services/homelab-policy/files/homelab-nat-apply.sh",
         "copy ./autorun/roles.cf services/autorun/homelab-policy-roles.cf"
       ]
     },
