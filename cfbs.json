@@ -22,6 +22,10 @@
         "copy ./files/bootstrap-cfengine-guest.sh services/homelab-policy/files/bootstrap-cfengine-guest.sh",
         "copy ./files/samba-add-user.sh services/homelab-policy/files/samba-add-user.sh",
         "copy ./files/homelab-nat-apply.sh services/homelab-policy/files/homelab-nat-apply.sh",
+        "copy ./files/pm1/interfaces services/homelab-policy/files/pm1/interfaces",
+        "copy ./files/pm1/wg0.conf services/homelab-policy/files/pm1/wg0.conf",
+        "copy ./files/pm1/nat.rules.mustache services/homelab-policy/files/pm1/nat.rules.mustache",
+        "copy ./files/pm1/homelab-nat.service services/homelab-policy/files/pm1/homelab-nat.service",
         "copy ./autorun/roles.cf services/autorun/homelab-policy-roles.cf"
       ]
     },

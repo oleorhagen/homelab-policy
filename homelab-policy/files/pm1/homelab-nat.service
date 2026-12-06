@@ -1,0 +1,16 @@
+# Managed by CFEngine (homelab-policy, role_proxmox): edit
+# files/pm1/homelab-nat.service in the policy repo, not this file.
+#
+# Restores pm1's port forwarding at boot, without depending on CFEngine.
+[Unit]
+Description=Homelab port forwarding into 10.10.10.0/24
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/homelab-nat-apply
+
+[Install]
+WantedBy=multi-user.target

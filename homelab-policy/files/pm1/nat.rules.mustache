@@ -1,0 +1,25 @@
+# Managed by CFEngine (homelab-policy, role_proxmox): edit
+# files/pm1/nat.rules.mustache and the *_backend vars in the policy, not
+# this file. Loaded by homelab-nat.service via /usr/local/sbin/homelab-nat-apply.
+#
+# iptables-restore format. Declaring the HOMELAB-* chains flushes and
+# rebuilds just them; every other chain is left alone (--noflush).
+*nat
+:HOMELAB-PREROUTING - [0:0]
+:HOMELAB-POSTROUTING - [0:0]
+# Web (orhagen.no etc.), from the LAN and from the internet
+-A HOMELAB-PREROUTING -i eno1 -p tcp -m multiport --dports 80,443 -j DNAT --to-destination {{{vars.role_proxmox.ingress_backend}}}
+-A HOMELAB-PREROUTING -i wg0 -p tcp -m multiport --dports 80,443 -j DNAT --to-destination {{{vars.role_proxmox.ingress_backend}}}
+# DNS (Pi-hole)
+-A HOMELAB-PREROUTING -i eno1 -p tcp --dport 53 -j DNAT --to-destination {{{vars.role_proxmox.dns_backend}}}
+-A HOMELAB-PREROUTING -i eno1 -p udp --dport 53 -j DNAT --to-destination {{{vars.role_proxmox.dns_backend}}}
+# MinIO S3 API
+-A HOMELAB-PREROUTING -i eno1 -p tcp --dport 9000 -j DNAT --to-destination {{{vars.role_proxmox.minio_backend}}}
+# PostgreSQL (CT 102)
+-A HOMELAB-PREROUTING -i eno1 -p tcp --dport 5432 -j DNAT --to-destination {{{vars.role_proxmox.postgres_backend}}}
+# Fileserver (CT 106): Samba, and NFS with its portmapper
+-A HOMELAB-PREROUTING -i eno1 -p tcp -m multiport --dports 445,111,2049 -j DNAT --to-destination {{{vars.role_proxmox.fileserver_backend}}}
+-A HOMELAB-PREROUTING -i eno1 -p udp -m multiport --dports 111,2049 -j DNAT --to-destination {{{vars.role_proxmox.fileserver_backend}}}
+# Guests reach the internet through pm1
+-A HOMELAB-POSTROUTING -s 10.10.10.0/24 -o eno1 -j MASQUERADE
+COMMIT

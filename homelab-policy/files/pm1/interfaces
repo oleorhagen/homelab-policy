@@ -1,0 +1,24 @@
+# Managed by CFEngine (homelab-policy, role_proxmox): edit
+# files/pm1/interfaces in the policy repo, not this file.
+#
+# Port forwarding and NAT are not here: see /etc/homelab/nat.rules
+# (homelab-nat.service). A change to this file is not applied
+# automatically; run `ifreload -a`, which briefly drops guest networking.
+
+auto lo
+iface lo inet loopback
+
+auto eno1
+iface eno1 inet dhcp
+
+# Private VM/container network, NATed out eno1
+auto vmbr0
+iface vmbr0 inet static
+        address 10.10.10.1/24
+        bridge-ports none
+        bridge-stp off
+        bridge-fd 0
+
+iface wlp0s20f3 inet manual
+
+source /etc/network/interfaces.d/*

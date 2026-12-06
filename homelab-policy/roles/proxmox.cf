@@ -38,32 +38,8 @@ bundle agent role_proxmox
 
     "postgres_backend" string => "10.10.10.100";
     "fileserver_backend" string => "10.10.10.101";
-
-    # iptables-restore format. Declaring the HOMELAB-* chains flushes and
-    # rebuilds just them; see files/homelab-nat-apply.sh.
-    "nat_rules"
-      string => "# Managed by CFEngine (role_proxmox): edit the policy, not this file.
-# Loaded by homelab-nat.service via /usr/local/sbin/homelab-nat-apply.
-*nat
-:HOMELAB-PREROUTING - [0:0]
-:HOMELAB-POSTROUTING - [0:0]
-# Web (orhagen.no etc.), from the LAN and from the internet
--A HOMELAB-PREROUTING -i eno1 -p tcp -m multiport --dports 80,443 -j DNAT --to-destination $(ingress_backend)
--A HOMELAB-PREROUTING -i wg0 -p tcp -m multiport --dports 80,443 -j DNAT --to-destination $(ingress_backend)
-# DNS (Pi-hole)
--A HOMELAB-PREROUTING -i eno1 -p tcp --dport 53 -j DNAT --to-destination $(dns_backend)
--A HOMELAB-PREROUTING -i eno1 -p udp --dport 53 -j DNAT --to-destination $(dns_backend)
-# MinIO S3 API
--A HOMELAB-PREROUTING -i eno1 -p tcp --dport 9000 -j DNAT --to-destination $(minio_backend)
-# PostgreSQL (CT 102)
--A HOMELAB-PREROUTING -i eno1 -p tcp --dport 5432 -j DNAT --to-destination $(postgres_backend)
-# Fileserver (CT 106): Samba, and NFS with its portmapper
--A HOMELAB-PREROUTING -i eno1 -p tcp -m multiport --dports 445,111,2049 -j DNAT --to-destination $(fileserver_backend)
--A HOMELAB-PREROUTING -i eno1 -p udp -m multiport --dports 111,2049 -j DNAT --to-destination $(fileserver_backend)
-# Guests reach the internet through pm1
--A HOMELAB-POSTROUTING -s 10.10.10.0/24 -o eno1 -j MASQUERADE
-COMMIT
-";
+    # The rules themselves are in files/pm1/nat.rules.mustache, which reads
+    # the *_backend vars above as {{{vars.role_proxmox.<name>}}}.
 
   packages:
     "auditd" policy => "present";
@@ -85,7 +61,8 @@ APT::Periodic::Unattended-Upgrade \"1\";
 
     "/etc/homelab/nat.rules"
       create => "true",
-      content => "$(nat_rules)",
+      edit_template => "$(scripts)/pm1/nat.rules.mustache",
+      template_method => "mustache",
       perms => mog("644", "root", "root"),
       classes => if_repaired("proxmox_nat_changed");
 
@@ -95,40 +72,27 @@ APT::Periodic::Unattended-Upgrade \"1\";
       classes => if_repaired("proxmox_nat_changed");
 
     "/etc/systemd/system/homelab-nat.service"
-      create => "true",
-      content => "# Managed by CFEngine (role_proxmox)
-[Unit]
-Description=Homelab port forwarding into 10.10.10.0/24
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/local/sbin/homelab-nat-apply
-
-[Install]
-WantedBy=multi-user.target
-",
+      copy_from => local_dcp("$(scripts)/pm1/homelab-nat.service"),
       perms => mog("644", "root", "root"),
       classes => if_repaired("proxmox_nat_unit_changed"),
       comment => "Restores the rules at boot, without depending on CFEngine";
 
-    # The rules used to live in post-up hooks. Removing the hooks doesn't
-    # remove the live rules; they stay (unused, behind the HOMELAB jumps)
-    # until the next reboot or a manual cleanup.
+    # Network and tunnel config, verbatim from files/pm1/. Not applied live on
+    # change (that would bounce guest networking or the tunnel); they take
+    # effect on the next reboot, `ifreload -a` or wg-quick restart.
+    # The old iptables post-up hooks are gone from both; rules they added
+    # stay live (shadowed by the HOMELAB jumps) until the next reboot.
     "/etc/network/interfaces"
-      edit_line => proxmox_drop_iptables_hooks(
-        "\s*post-(up|down)\s+iptables\s.*"
-      ),
-      comment => "Forwarding is in /etc/homelab/nat.rules now; keeps the
-                  ip_forward hook and the bridge itself";
+      copy_from => local_dcp("$(scripts)/pm1/interfaces"),
+      perms => mog("644", "root", "root"),
+      comment => "Bridge only; forwarding is in /etc/homelab/nat.rules.
+                  Overrides edits made in the Proxmox GUI's Network tab";
 
     "/etc/wireguard/wg0.conf"
-      edit_line => proxmox_drop_iptables_hooks(
-        "\s*(PostUp|PostDown)\s*=\s*iptables\s.*"
-      ),
-      comment => "The wg0 web forward is in /etc/homelab/nat.rules now";
+      copy_from => local_dcp("$(scripts)/pm1/wg0.conf"),
+      perms => mog("600", "root", "root"),
+      comment => "Tunnel from the gateway Pi; the private key stays in
+                  /etc/wireguard/privatekey and is loaded by PostUp";
 
   services:
     "auditd" service_policy => "start";
@@ -147,11 +111,4 @@ WantedBy=multi-user.target
     proxmox_nat_changed::
       "/usr/local/sbin/homelab-nat-apply"
         comment => "Apply new forwarding rules now; atomic, no network bounce";
-}
-
-bundle edit_line proxmox_drop_iptables_hooks(pattern)
-# @brief Remove hook lines matching pattern (whole-line regex)
-{
-  delete_lines:
-    "$(pattern)";
 }
