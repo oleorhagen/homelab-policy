@@ -40,7 +40,7 @@ bundle agent role_proxmox
       comment => "MinIO is not exposed on a host port on Talos yet";
 
     "postgres_backend" string => "10.10.10.100";
-    "fileserver_backend" string => "10.10.10.101";
+    "fileserver_backend" string => "10.10.10.106"; # CT 106
     # The rules themselves are in files/pm1/nat.rules.mustache, which reads
     # the *_backend vars above as {{{vars.role_proxmox.<name>}}}.
 
