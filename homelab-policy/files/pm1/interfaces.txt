@@ -1,5 +1,5 @@
 # Managed by CFEngine (homelab-policy, role_proxmox): edit
-# files/pm1/interfaces in the policy repo, not this file.
+# files/pm1/interfaces.txt in the policy repo, not this file.
 #
 # Port forwarding and NAT are not here: see /etc/homelab/nat.rules
 # (homelab-nat.service). A change to this file is not applied

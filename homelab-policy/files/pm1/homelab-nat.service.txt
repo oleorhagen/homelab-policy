@@ -1,5 +1,5 @@
 # Managed by CFEngine (homelab-policy, role_proxmox): edit
-# files/pm1/homelab-nat.service in the policy repo, not this file.
+# files/pm1/homelab-nat.service.txt in the policy repo, not this file.
 #
 # Restores pm1's port forwarding at boot, without depending on CFEngine.
 [Unit]

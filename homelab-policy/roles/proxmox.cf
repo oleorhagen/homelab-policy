@@ -13,6 +13,9 @@ bundle agent role_proxmox
     # Guests reach the hub over the LAN: a new container has no Tailscale yet.
     "guest_hub" string => "10.10.10.105";
     "guest_cfengine_version" string => "3.29.0-1.debian12";
+    # Clients only download files matching def.input_name_patterns (.cf,
+    # .conf, .txt, .sh, .mustache, ...), so files without such an extension
+    # (interfaces, *.service) are stored here with an added .txt.
     "scripts" string => "$(sys.inputdir)/services/homelab-policy/files";
 
     # --- Port forwarding into 10.10.10.0/24 --------------------------------
@@ -72,7 +75,7 @@ APT::Periodic::Unattended-Upgrade \"1\";
       classes => if_repaired("proxmox_nat_changed");
 
     "/etc/systemd/system/homelab-nat.service"
-      copy_from => local_dcp("$(scripts)/pm1/homelab-nat.service"),
+      copy_from => local_dcp("$(scripts)/pm1/homelab-nat.service.txt"),
       perms => mog("644", "root", "root"),
       classes => if_repaired("proxmox_nat_unit_changed"),
       comment => "Restores the rules at boot, without depending on CFEngine";
@@ -83,7 +86,7 @@ APT::Periodic::Unattended-Upgrade \"1\";
     # The old iptables post-up hooks are gone from both; rules they added
     # stay live (shadowed by the HOMELAB jumps) until the next reboot.
     "/etc/network/interfaces"
-      copy_from => local_dcp("$(scripts)/pm1/interfaces"),
+      copy_from => local_dcp("$(scripts)/pm1/interfaces.txt"),
       perms => mog("644", "root", "root"),
       comment => "Bridge only; forwarding is in /etc/homelab/nat.rules.
                   Overrides edits made in the Proxmox GUI's Network tab";
